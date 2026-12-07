@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Solitaire">
+<meta name="theme-color" content="#1d4a68">
+<title>Solitaire breton — le Tour de Bretagne</title>
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" type="image/png" href="icones/icone-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --cream:#F4EDE0; --ink:#2C2C2A; --red:#A32D2D; --coral:#C4512A; --line:#D3C9B5;
+  --felt:#2a6386; --bar:#1d4a68; --barText:#F1EFE8; --barBtn:#35709a; --slot:#86afca;
+  --cw:120px; --ch:168px;
+}
+body.lin{ --felt:#E6DDCA; --bar:#CFC3AA; --barText:#2C2C2A; --barBtn:#BCAE91; --slot:#A89A7E; }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--felt);color:var(--barText);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit;border:none;background:var(--barBtn);border-radius:999px;padding:7px 14px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.96)}
+
+/* ---- barre du haut ---- */
+#bar{height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+  background:var(--bar);display:flex;align-items:center;gap:10px}
+#etape{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;background:none;padding:7px 0;text-align:left;border-radius:0}
+#stats{font-variant-numeric:tabular-nums;opacity:.8;white-space:nowrap;font-size:15px}
+#bar .btns{display:flex;gap:6px}
+#finish{background:#D85A30;color:#fff}
+
+/* ---- table ---- */
+#table{position:absolute;left:0;right:0;bottom:0;top:calc(48px + env(safe-area-inset-top))}
+.slot{position:absolute;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.07);border:2px dashed var(--slot);display:grid;place-items:center;opacity:.9}
+.slot svg{width:calc(var(--cw)*.42);height:calc(var(--cw)*.42);opacity:.35}
+.slot.stock{cursor:pointer}
+.slot .recycle{font-size:calc(var(--cw)*.32);color:var(--slot);opacity:.9}
+
+/* ---- cartes ---- */
+.card{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);perspective:900px;
+  transition:transform .22s cubic-bezier(.2,.7,.3,1);will-change:transform;cursor:grab}
+.card.drag{transition:none;cursor:grabbing}
+.card .inner{position:absolute;inset:0;transition:transform .3s ease;transform-style:preserve-3d}
+.card.down .inner{transform:rotateY(180deg)}
+/* Safari iPad applique mal backface-visibility (coins et enseignes transparaissent à travers le dos) :
+   on masque aussi explicitement la face cachée, à mi-retournement (0,15 s = moitié de la rotation). */
+.card .face,.card .back{transition:visibility 0s .15s}
+.card.down .face,.card:not(.down) .back{visibility:hidden}
+.face,.back{position:absolute;inset:0;border-radius:calc(var(--cw)*.07);backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.face{background:var(--cream);border:1px solid var(--line);overflow:hidden}
+.back{transform:rotateY(180deg);border:calc(var(--cw)*.035) solid #F4EDE0;background:#0C447C url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Crect width='20' height='20' fill='%230C447C'/%3E%3Cpath d='M10 2L18 10L10 18L2 10Z' fill='none' stroke='%23FAC775' stroke-width='1.4'/%3E%3Ccircle cx='10' cy='10' r='2' fill='%23F0997B'/%3E%3C/svg%3E")}
+.back::after{content:"";position:absolute;inset:18%;border-radius:50%;background:#0C447C;border:1.5px solid #FAC775;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 20 20'%3E%3Cg fill='%23FAC775' transform='translate(0 .7) scale(.9)'%3E%3Ccircle cx='-3.2' cy='-7' r='1.4'/%3E%3Ccircle cx='0' cy='-9' r='1.4'/%3E%3Ccircle cx='3.2' cy='-7' r='1.4'/%3E%3Cpath d='M0,-5 L-4.5,7 L-1.6,3.5 L0,9 L1.6,3.5 L4.5,7 Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:45% 45%;background-repeat:no-repeat;background-position:center}
+.black{color:var(--ink)} .red{color:var(--red)} .coral{color:var(--coral)}
+.corner{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:1;z-index:2;
+  font:600 calc(var(--cw)*.2)/1 Georgia,"Times New Roman",serif;width:calc(var(--cw)*.2)}
+.corner svg{width:calc(var(--cw)*.15);height:calc(var(--cw)*.15);margin-top:calc(var(--cw)*.02)}
+.corner.tl{left:calc(var(--cw)*.03);top:calc(var(--cw)*.05)}
+.corner.br{right:calc(var(--cw)*.03);bottom:calc(var(--cw)*.05);transform:rotate(180deg)}
+.fig .corner{background:var(--cream);border-radius:4px;padding:2px 0}
+.pips{position:absolute;inset:15% 32%}
+.pip{position:absolute;width:calc(var(--cw)*.17);height:calc(var(--cw)*.17);transform:translate(-50%,-50%)}
+.corner .rk.dix{letter-spacing:-.12em;margin-left:-.12em}
+.pip.flip{transform:translate(-50%,-50%) rotate(180deg)}
+.ace{position:absolute;inset:0;display:grid;place-items:center}
+.ace svg{width:calc(var(--cw)*.52);height:calc(var(--cw)*.52)}
+.portrait{position:absolute;inset:3%;border-radius:3px;overflow:hidden}
+.portrait img{width:100%;height:100%;object-fit:cover;display:block}
+.portrait .sil{position:absolute;inset:0;display:none}
+.portrait.missing img{display:none}
+.portrait.missing .sil{display:block}
+svg.sym{fill:currentColor;color:inherit}
+.card.hint .face{box-shadow:0 0 0 3px #FAC775,0 0 18px #FAC775}
+.slot.hint{border-color:#FAC775;border-style:solid}
+.card.nope{animation:nope .3s}
+@keyframes nope{25%{margin-left:-6px}75%{margin-left:6px}}
+
+/* ---- fenêtres ---- */
+.veil{position:fixed;inset:0;background:rgba(10,20,25,.55);display:flex;align-items:center;justify-content:center;z-index:2000;padding:20px}
+.veil[hidden]{display:none}
+.box{background:#FBF8F1;color:var(--ink);border-radius:18px;padding:22px 24px;max-width:720px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.box h2{margin:0 0 4px;font:600 26px/1.2 Georgia,serif;color:#0C447C}
+.box p{margin:0 0 12px}
+.box .muted{color:#5F5E5A;font-size:14px}
+.box button{background:#E6DDCA;color:var(--ink)}
+.box button.primary{background:#0C447C;color:#fff}
+.box .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
+.anecdote{background:#fff;border:1px solid #E6DDCA;border-radius:12px;padding:12px 14px;margin:10px 0}
+.anecdote b{color:#0C447C}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #E6DDCA}
+.opt:first-of-type{border-top:none}
+.seg{display:inline-flex;background:#E6DDCA;border-radius:999px;padding:3px;gap:3px}
+.seg button{background:transparent;padding:6px 14px}
+.seg button.on{background:#0C447C;color:#fff}
+#map{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="s0" viewBox="-10 -10 20 20"><g transform="translate(0 .7) scale(.9)"><circle cx="-3.2" cy="-7" r="1.4"/><circle cx="0" cy="-9" r="1.4"/><circle cx="3.2" cy="-7" r="1.4"/><path d="M0,-5 L-4.5,7 L-1.6,3.5 L0,9 L1.6,3.5 L4.5,7 Z"/></g></symbol>
+    <symbol id="s1" viewBox="-10 -10 20 20"><g transform="scale(.9) translate(.8 .84)"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path id="arm" d="M0,0 C4,-1 6,-5 3.5,-8 C1.8,-9.6 -1,-8.6 -0.6,-6.4"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(240)"/></g><circle r="1.2"/></g></symbol>
+    <symbol id="s2" viewBox="-10 -10 20 20"><path d="M0,9 C-8,2 -7,-5 0,-4 C7,-5 8,2 0,9Z"/><path d="M-5,-5 L0,-3 L5,-5 L2.5,-7.5 L0,-5.5 L-2.5,-7.5Z" fill="#3B6D11"/><g fill="#FAC775"><circle cx="-2.5" cy="0" r=".6"/><circle cx="2" cy="1" r=".6"/><circle cx="0" cy="4" r=".6"/><circle cx="-1" cy="-2" r=".6"/><circle cx="3" cy="-2" r=".6"/></g></symbol>
+    <symbol id="s3" viewBox="-10 -10 20 20"><g transform="scale(.94) translate(0 -.5)"><path d="M-8.5,-1 A8.7,8.7 0 0 1 8.5,-1 L2,8.5 L-2,8.5 Z"/><g stroke="#F4EDE0" stroke-width=".9"><path d="M0,8.5 L0,-9"/><path d="M0,8.5 L-4.6,-7.4"/><path d="M0,8.5 L4.6,-7.4"/><path d="M0,8.5 L-7.8,-3.6"/><path d="M0,8.5 L7.8,-3.6"/></g><path d="M-3,8.5 L3,8.5 L2,10 L-2,10Z"/></g></symbol>
+    <symbol id="sil" viewBox="0 0 60 90"><rect width="60" height="90" fill="#EFE6D4"/><circle cx="30" cy="34" r="9" fill="#C9BBA0"/><ellipse cx="30" cy="25" rx="17" ry="4" fill="#5F5E5A"/><rect x="21" y="16" width="18" height="9" rx="3" fill="#5F5E5A"/><path d="M12,90 L16,58 Q30,48 44,58 L48,90Z" fill="#0C447C"/><path d="M22,52 L30,58 L38,52" fill="none" stroke="#fff" stroke-width="3"/><text x="30" y="84" text-anchor="middle" font-size="5" fill="#fff" font-family="sans-serif">portrait à venir</text></symbol>
+  </defs>
+</svg>
+
+<header id="bar">
+  <button id="etape" title="Voir le Tour de Bretagne">Tour de Bretagne</button>
+  <span id="stats">0 coup · 0:00</span>
+  <div class="btns">
+    <button id="finish" hidden>Terminer</button>
+    <button id="undo">Annuler</button>
+    <button id="hint">Indice</button>
+    <button id="new">Nouvelle</button>
+    <button id="opts" aria-label="Réglages">⚙</button>
+  </div>
+</header>
+<main id="table"></main>
+
+<div class="veil" id="winVeil" hidden><div class="box">
+  <h2 id="winTitle">Partie gagnée !</h2>
+  <p class="muted" id="winStats"></p>
+  <svg id="map" viewBox="0 0 640 330"></svg>
+  <div class="anecdote" id="winText"></div>
+  <div class="row"><button id="winTour">Voir tout le Tour</button><button class="primary" id="winNew">Nouvelle donne</button></div>
+</div></div>
+
+<div class="veil" id="tourVeil" hidden><div class="box">
+  <h2>Le Tour de Bretagne</h2>
+  <p class="muted" id="tourInfo"></p>
+  <svg id="map2" viewBox="0 0 640 330" style="width:100%;height:auto;display:block"></svg>
+  <div class="anecdote" id="tourText"></div>
+  <div class="row"><button class="primary" id="tourClose">Reprendre la partie</button></div>
+</div></div>
+
+<div class="veil" id="optVeil" hidden><div class="box" style="max-width:480px">
+  <h2>Réglages</h2>
+  <div class="opt"><span>Pioche</span><span class="seg" id="segDraw"><button data-v="1">1 carte</button><button data-v="3">3 cartes</button></span></div>
+  <div class="opt"><span>Table</span><span class="seg" id="segTable"><button data-v="ocean">Océan</button><button data-v="lin">Lin</button></span></div>
+  <div class="opt"><span>Sons</span><span class="seg" id="segSon"><button data-v="1">Oui</button><button data-v="0">Non</button></span></div>
+  <p class="muted" style="margin-top:12px">La pioche s'applique à la prochaine donne. Glissez les cartes du doigt, ou touchez une carte pour l'envoyer à la meilleure place.</p>
+  <div class="row"><button class="primary" id="optClose">Fermer</button></div>
+</div></div>
+
+<script>
+"use strict";
+/* ================= Données ================= */
+// Familles : 0 Hermine (Pays Bigouden), 1 Triskell (Pays Glazik), 2 Fraise (Plougastel), 3 Coquille (Pont-Aven)
+const SUITS = [
+  {nom:"hermine",  col:"black"}, {nom:"triskell", col:"black"},
+  {nom:"fraise",   col:"red"},   {nom:"coquille", col:"coral"},
+];
+const isRed = s => s >= 2;
+const RANKS = ["", "A","2","3","4","5","6","7","8","9","10","V","D","R"];
+const FIG = {11:"valet", 12:"dame", 13:"roi"};
+
+// Le Tour de Bretagne : une étape par partie gagnée (lon/lat approximatifs pour la carte)
+const TOUR = [
+  {v:"Quimper", lon:-4.10, lat:48.00, t:"Le chœur de la cathédrale Saint-Corentin n'est pas dans l'axe de la nef : il est légèrement désaxé, une particularité qui intrigue les visiteurs depuis des siècles."},
+  {v:"Pont-l'Abbé", lon:-4.22, lat:47.87, t:"Capitale du Pays Bigouden. La coiffe bigoudène a grandi au fil du XXᵉ siècle, jusqu'à dépasser 30 cm de haut."},
+  {v:"Pointe du Raz", lon:-4.73, lat:48.04, t:"Un vieux dicton des marins : « Nul n'a passé le Raz sans mal ou sans frayeur ». Les courants y sont parmi les plus forts des côtes françaises."},
+  {v:"Douarnenez", lon:-4.33, lat:48.09, t:"On surnommait « Penn Sardin » les ouvrières des conserveries de sardines, à cause de leur petite coiffe. Leur grande grève de 1924 est restée célèbre."},
+  {v:"Locronan", lon:-4.21, lat:48.10, t:"Tous les six ans, la Grande Troménie, une procession d'une douzaine de kilomètres, fait le tour de la colline de Locronan."},
+  {v:"Brest", lon:-4.49, lat:48.39, t:"Le pont de Recouvrance, qui enjambe la Penfeld, est l'un des plus grands ponts levants d'Europe."},
+  {v:"Plougastel-Daoulas", lon:-4.37, lat:48.37, t:"La fraise y est cultivée depuis le XVIIIᵉ siècle, après qu'un officier, Frézier, en a rapporté des plants du Chili."},
+  {v:"Morlaix", lon:-3.83, lat:48.58, t:"Le viaduc de Morlaix, achevé en 1861, domine la ville du haut de ses 58 mètres."},
+  {v:"Ploumanac'h", lon:-3.48, lat:48.83, t:"Sur la Côte de Granit rose, la mer et le vent ont sculpté d'énormes rochers roses aux formes étonnantes."},
+  {v:"Saint-Malo", lon:-2.00, lat:48.65, t:"La cité corsaire connaît certaines des plus grandes marées d'Europe : la mer peut y monter de plus de 12 mètres."},
+  {v:"Rennes", lon:-1.68, lat:48.11, t:"Le Parlement de Bretagne, ravagé par un incendie en 1994, a été entièrement restauré."},
+  {v:"Vannes", lon:-2.76, lat:47.66, t:"Selon la légende, le golfe du Morbihan compterait autant d'îles qu'il y a de jours dans l'année."},
+  {v:"Carnac", lon:-3.08, lat:47.58, t:"Près de 3 000 menhirs alignés depuis le Néolithique : l'un des plus grands ensembles mégalithiques au monde."},
+  {v:"Concarneau", lon:-3.92, lat:47.87, t:"La Ville Close, entourée de remparts, est bâtie sur un îlot au milieu du port. La fête des Filets bleus y est célébrée depuis 1905."},
+  {v:"Pont-Aven", lon:-3.75, lat:47.86, t:"« Pont-Aven, ville de renom : quatorze moulins, quinze maisons. » Les peintres de l'École de Pont-Aven y ont trouvé leur lumière."},
+];
+// Bretagne historique simplifiée (lon, lat) : côte nord d'est en ouest, Finistère, côte sud, puis frontière terrestre
+const COAST = [[-1.51,48.62],[-1.85,48.69],[-2.03,48.65],[-2.32,48.68],[-2.55,48.6],[-2.75,48.52],[-2.85,48.65],[-3.05,48.8],[-3.25,48.86],
+  [-3.48,48.84],[-3.6,48.77],[-3.85,48.67],[-3.98,48.73],[-4.3,48.67],[-4.55,48.62],[-4.77,48.52],[-4.77,48.33],[-4.55,48.36],[-4.4,48.32],
+  [-4.62,48.28],[-4.55,48.2],[-4.33,48.12],[-4.55,48.08],[-4.73,48.04],[-4.5,48.0],[-4.37,47.8],[-4.15,47.85],[-3.97,47.88],[-3.75,47.8],
+  [-3.37,47.73],[-3.15,47.6],[-3.12,47.48],[-3.05,47.58],[-2.9,47.55],[-2.7,47.52],[-2.45,47.48],[-2.3,47.38],[-2.15,47.27],[-1.55,47.22],
+  [-1.2,47.4],[-1.1,47.8],[-1.05,48.2],[-1.2,48.5]];
+
+/* ================= Préférences & sauvegarde ================= */
+const PK = "solitaire-breton.prefs", GK = "solitaire-breton.partie", TK = "solitaire-breton.tour";
+const prefs = Object.assign({draw:1, table:"ocean", son:true}, JSON.parse(localStorage.getItem(PK) || "{}"));
+const savePrefs = () => localStorage.setItem(PK, JSON.stringify(prefs));
+let tourDone = +(localStorage.getItem(TK) || 0);
+const $ = id => document.getElementById(id);
+
+/* ================= Sons (Web Audio, sans fichier) ================= */
+let ac = null;
+function audio(){ if (!ac){ const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); } if (ac && ac.state === "suspended") ac.resume(); }
+function snd(kind){
+  if (!prefs.son || !ac) return;
+  const t = ac.currentTime;
+  if (kind === "win"){ [523,659,784,1047].forEach((f,i) => tone(f, t+i*.12, .35, .12)); return; }
+  // petit « toc » de carte : bruit filtré très court
+  const len = kind === "flip" ? .05 : .035, buf = ac.createBuffer(1, ac.sampleRate*len, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/d.length, 3);
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  f.type = "bandpass"; f.frequency.value = kind === "flip" ? 2600 : kind === "found" ? 1800 : 1200; f.Q.value = .8;
+  g.gain.value = kind === "found" ? .5 : .35; src.buffer = buf; src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t);
+  if (kind === "found") tone(880, t, .18, .05);
+}
+function tone(freq, t, dur, vol){ const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t+dur); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+dur+.05); }
+
+/* ================= État du jeu ================= */
+// cartes : id 0..51 → famille = id/13|0, rang = id%13+1 ; up[id] = face visible
+let G;   // {piles:{stock,waste,f0..f3,t0..t6}, up:[], moves, time, draw, won}
+const history = [];
+const TAB = [0,1,2,3,4,5,6].map(i => "t"+i), FOUND = [0,1,2,3].map(i => "f"+i);
+const suitOf = id => (id/13)|0, rankOf = id => id%13 + 1;
+
+function newGame(){
+  const deck = [...Array(52).keys()];
+  for (let i = deck.length-1; i > 0; i--){ const j = Math.random()*(i+1)|0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const piles = {stock:[], waste:[]}; FOUND.forEach(f => piles[f] = []); TAB.forEach(t => piles[t] = []);
+  const up = Array(52).fill(false);
+  TAB.forEach((t, i) => { for (let k = 0; k <= i; k++) piles[t].push(deck.pop()); up[piles[t][i]] = true; });
+  piles.stock = deck;
+  G = {piles, up, moves:0, time:0, draw:prefs.draw, won:false};
+  history.length = 0; started = 0; save();
+  dealAnim();
+}
+function save(){ localStorage.setItem(GK, JSON.stringify(G)); }
+const snap = () => JSON.stringify({piles:G.piles, up:G.up, moves:G.moves});
+function pushHist(){ history.push(snap()); if (history.length > 300) history.shift(); }
+function undo(){
+  if (!history.length || G.won) return;
+  const s = JSON.parse(history.pop()); G.piles = s.piles; G.up = s.up; G.moves = s.moves;
+  clearHint(); layout(); save(); snd("move");
+}
+
+/* ================= Règles ================= */
+function pileOf(id){ for (const k in G.piles){ const i = G.piles[k].indexOf(id); if (i >= 0) return [k, i]; } return [null, -1]; }
+const topOf = k => G.piles[k][G.piles[k].length-1];
+function canFound(id, f){
+  const p = G.piles[f];
+  if (!p.length) return rankOf(id) === 1 && suitOf(id) === +f[1];   // chaque fondation porte sa famille (symbole en filigrane)
+  const t = topOf(f); return suitOf(t) === suitOf(id) && rankOf(id) === rankOf(t) + 1;
+}
+function canTab(id, t){
+  const p = G.piles[t];
+  if (!p.length) return rankOf(id) === 13;
+  const c = topOf(t); return G.up[c] && isRed(suitOf(c)) !== isRed(suitOf(id)) && rankOf(id) === rankOf(c) - 1;
+}
+// Cartes déplaçables à partir de (pile, index) : une seule depuis la défausse/fondation, une suite visible depuis le tableau
+function movable(k, i){
+  const p = G.piles[k];
+  if (k === "stock") return null;
+  if (k === "waste" || k[0] === "f") return i === p.length-1 ? [p[i]] : null;
+  if (!G.up[p[i]]) return null;
+  return p.slice(i);
+}
+function legal(cards, dest){
+  if (dest[0] === "f") return cards.length === 1 && canFound(cards[0], dest);
+  if (dest[0] === "t") return canTab(cards[0], dest);
+  return false;
+}
+function doMove(from, i, dest, noHist){
+  if (!noHist) pushHist();
+  const cards = G.piles[from].splice(i);
+  G.piles[dest].push(...cards);
+  if (from[0] === "t" && G.piles[from].length){ const t = topOf(from); if (!G.up[t]){ G.up[t] = true; setTimeout(() => snd("flip"), 120); } }
+  G.moves++; tick0();
+  snd(dest[0] === "f" ? "found" : "move");
+  afterMove();
+}
+function draw(){
+  pushHist(); audio();
+  const P = G.piles;
+  if (!P.stock.length){
+    if (!P.waste.length){ history.pop(); return; }
+    P.stock = P.waste.reverse(); P.waste = []; P.stock.forEach(c => G.up[c] = false);
+  } else {
+    for (let n = 0; n < G.draw && P.stock.length; n++){ const c = P.stock.pop(); G.up[c] = true; P.waste.push(c); }
+  }
+  G.moves++; tick0(); snd("flip"); afterMove();
+}
+function afterMove(){
+  clearHint(); layout(); save();
+  if (FOUND.every(f => G.piles[f].length === 13)) return win();
+  $("finish").hidden = !(G.piles.stock.length === 0 && G.piles.waste.length === 0 && TAB.every(t => G.piles[t].every(c => G.up[c])));
+}
+
+// Meilleure destination pour un toucher : fondation, sinon colonne (non vide d'abord, sinon vide pour un Roi utile)
+function bestDest(from, i){
+  const cards = movable(from, i); if (!cards) return null;
+  if (cards.length === 1 && from[0] !== "f"){ const f = FOUND.find(f => canFound(cards[0], f)); if (f) return f; }
+  const order = TAB.filter(t => t !== from);
+  const full = order.find(t => G.piles[t].length && canTab(cards[0], t)); if (full) return full;
+  if (rankOf(cards[0]) === 13 && !(from[0] === "t" && i === 0)) return order.find(t => !G.piles[t].length) || null;
+  return null;
+}
+
+/* ================= Indice ================= */
+let hintTimer = 0;
+function clearHint(){ document.querySelectorAll(".hint").forEach(e => e.classList.remove("hint")); clearTimeout(hintTimer); }
+function findHint(){
+  // 1. vers une fondation ; 2. suite du tableau qui libère une carte cachée ou une colonne ; 3. défausse vers le tableau ; 4. piocher
+  for (const k of ["waste", ...TAB]){ const p = G.piles[k]; if (p.length){ const id = p[p.length-1]; const f = FOUND.find(f => canFound(id, f)); if (f) return [id, f]; } }
+  for (const t of TAB){ const p = G.piles[t]; const i = p.findIndex(c => G.up[c]); if (i < 0) continue;
+    if (i === 0 && rankOf(p[0]) === 13) continue;
+    for (const d of TAB) if (d !== t && canTab(p[i], d)) return [p[i], d]; }
+  if (G.piles.waste.length){ const id = topOf("waste"); for (const d of TAB) if (canTab(id, d)) return [id, d]; }
+  if (G.piles.stock.length || G.piles.waste.length) return ["stock", null];
+  return null;
+}
+function hint(){
+  clearHint(); const h = findHint();
+  if (!h){ toast("Plus aucun coup possible : annulez ou commencez une nouvelle donne."); return; }
+  const [what, dest] = h;
+  if (what === "stock") { (G.piles.stock.length ? el[topOf("stock")] : slots.stock).classList.add("hint"); }
+  else { el[what].classList.add("hint"); const d = G.piles[dest]; (d.length ? el[d[d.length-1]] : slots[dest]).classList.add("hint"); }
+  hintTimer = setTimeout(clearHint, 2200);
+}
+function toast(msg){ $("etape").textContent = msg; setTimeout(updateBar, 2500); }
+
+/* ================= Rendu ================= */
+const table = $("table"), el = [], slots = {};
+const symSvg = s => `<svg class="sym" ><use href="#s${s}"/></svg>`;
+// Position des enseignes (x, y en % de la zone) — y > 50 : retournées
+const PIPS = {
+  2:[[50,0],[50,100]], 3:[[50,0],[50,50],[50,100]], 4:[[0,0],[100,0],[0,100],[100,100]],
+  5:[[0,0],[100,0],[50,50],[0,100],[100,100]], 6:[[0,0],[100,0],[0,50],[100,50],[0,100],[100,100]],
+  7:[[0,0],[100,0],[50,25],[0,50],[100,50],[0,100],[100,100]], 8:[[0,0],[100,0],[50,25],[0,50],[100,50],[50,75],[0,100],[100,100]],
+  9:[[0,0],[100,0],[0,33],[100,33],[50,50],[0,67],[100,67],[0,100],[100,100]],
+  10:[[0,0],[100,0],[50,17],[0,33],[100,33],[0,67],[100,67],[50,83],[0,100],[100,100]],
+};
+function buildCards(){
+  for (let id = 0; id < 52; id++){
+    const s = suitOf(id), r = rankOf(id), d = document.createElement("div");
+    d.className = "card down " + SUITS[s].col; d.dataset.id = id;
+    let mid;
+    if (r === 1) mid = `<div class="ace">${symSvg(s)}</div>`;
+    else if (r <= 10) mid = `<div class="pips">${PIPS[r].map(([x,y]) => `<svg class="sym pip ${y>50?"flip":""}" style="left:${x}%;top:${y}%" ><use href="#s${s}"/></svg>`).join("")}</div>`;
+    else { const f = `${FIG[r]}-${SUITS[s].nom}`;
+      mid = `<div class="portrait"><img src="cartes/${f}.jpg" alt="" draggable="false" onerror="this.parentNode.classList.add('missing')"><svg class="sil" viewBox="0 0 60 90" preserveAspectRatio="xMidYMid slice"><use href="#sil"/></svg></div>`; }
+    const corner = cls => `<div class="corner ${cls}"><span class="rk ${r===10?"dix":""}">${RANKS[r]}</span>${symSvg(s)}</div>`;
+    d.innerHTML = `<div class="inner"><div class="face ${r>10?"fig":""}">${corner("tl")}${mid}${corner("br")}</div><div class="back"></div></div>`;
+    table.appendChild(d); el[id] = d;
+  }
+  ["stock","waste",...FOUND,...TAB].forEach(k => {
+    const s = document.createElement("div"); s.className = "slot " + k; s.dataset.pile = k;
+    if (k === "stock") s.innerHTML = `<span class="recycle">↻</span>`;
+    if (k[0] === "f") s.innerHTML = `<svg style="color:var(--slot)" fill="currentColor"><use href="#s${+k[1]}"/></svg>`;
+    table.appendChild(s); slots[k] = s;
+  });
+}
+
+let L = {};   // géométrie courante
+function geometry(){
+  const W = table.clientWidth, H = table.clientHeight;
+  const pad = Math.max(10, W*.014), gap = Math.max(6, W*.012);
+  const cw = Math.min((W - 2*pad - 6*gap)/7, (H - 2*pad - gap*1.5)/(1.4*2.7));
+  const ch = cw*1.4, x0 = (W - (7*cw + 6*gap))/2;
+  L = {W, H, pad, gap, cw, ch, x0, col: i => x0 + i*(cw+gap), y0: pad, ty: pad + ch + gap*1.5};
+  document.documentElement.style.setProperty("--cw", cw+"px");
+  document.documentElement.style.setProperty("--ch", ch+"px");
+}
+function place(k, x, y){ slots[k].style.left = x+"px"; slots[k].style.top = y+"px"; }
+let z = 1;
+function setCard(id, x, y, zi){ const e = el[id]; e.style.transform = `translate(${x}px,${y}px)`; e.style.zIndex = zi;
+  e.classList.toggle("down", !G.up[id]); e._x = x; e._y = y; }
+function layout(){
+  const {cw, ch, gap, col, y0, ty, H, pad} = L, P = G.piles;
+  place("stock", col(0), y0); place("waste", col(1), y0);
+  FOUND.forEach((f, i) => place(f, col(3+i), y0));
+  TAB.forEach((t, i) => place(t, col(i), ty));
+  P.stock.forEach((id, i) => setCard(id, col(0) + Math.min(i,3)*0, y0, 10+i));
+  const fan = G.draw === 3 ? cw*.2 : 0, wl = P.waste.length;
+  P.waste.forEach((id, i) => { const k = Math.max(0, i - (wl-3)); setCard(id, col(1) + (G.draw === 3 ? k*fan : 0), y0, 100+i); });
+  FOUND.forEach((f, j) => P[f].forEach((id, i) => setCard(id, col(3+j), y0, 200+i)));
+  const avail = H - ty - pad;
+  TAB.forEach((t, j) => {
+    const p = P[t]; let dn = ch*.1, upo = ch*.28;
+    const nd = p.filter(c => !G.up[c]).length, nu = p.length - nd;
+    const need = nd*dn + Math.max(0, nu-1)*upo + ch;
+    if (need > avail && p.length > 1){ const f = Math.max(.25, (avail - ch) / (nd*dn + Math.max(0,nu-1)*upo)); dn *= f; upo *= f; }
+    let y = ty; p.forEach((id, i) => { setCard(id, col(j), y, 300+i); y += G.up[id] ? upo : dn; });
+  });
+  updateBar();
+}
+function dealAnim(){
+  // toutes les cartes partent de la pioche puis vont à leur place, l'une après l'autre
+  const {col, y0} = L; let n = 0;
+  for (let id = 0; id < 52; id++){ const e = el[id]; e.style.transition = "none"; e.style.transform = `translate(${col(0)}px,${y0}px)`; e.classList.add("down"); }
+  void table.offsetWidth;
+  const order = []; for (let r = 0; r < 7; r++) for (let c = r; c < 7; c++) order.push(G.piles["t"+c][r]);
+  for (let id = 0; id < 52; id++){ const k = order.indexOf(id); el[id].style.transition = ""; el[id].style.transitionDelay = k >= 0 ? (k*28)+"ms" : "0ms"; }
+  layout();
+  setTimeout(() => el.forEach(e => e.style.transitionDelay = "0ms"), 28*28 + 400);
+  snd("flip");
+}
+
+/* ================= Barre & chrono ================= */
+let started = 0, base = 0;
+function tick0(){ if (!started){ started = performance.now(); base = G.time; } }
+function fmtT(s){ s = Math.floor(s); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; }
+function updateBar(){
+  const step = Math.min(tourDone, TOUR.length-1);
+  $("etape").textContent = tourDone >= TOUR.length ? "Tour de Bretagne bouclé !" : `Étape ${tourDone+1} · ${TOUR[step].v}`;
+  $("stats").textContent = `${G.moves} coup${G.moves>1?"s":""} · ${fmtT(G.time)}`;
+}
+setInterval(() => { if (started && !G.won && !document.hidden){ G.time = base + (performance.now()-started)/1000; $("stats").textContent = `${G.moves} coup${G.moves>1?"s":""} · ${fmtT(G.time)}`; } }, 500);
+document.addEventListener("visibilitychange", () => { if (document.hidden){ started = 0; save(); } });
+
+/* ================= Glisser-déposer & toucher ================= */
+let drag = null;
+table.addEventListener("pointerdown", e => {
+  audio();
+  const cardEl = e.target.closest(".card"), slotEl = e.target.closest(".slot");
+  if (G.won) return;
+  if (!cardEl){ if (slotEl && slotEl.dataset.pile === "stock") draw(); return; }
+  const id = +cardEl.dataset.id, [k, i] = pileOf(id);
+  if (k === "stock"){ draw(); return; }
+  if (k[0] === "t" && !G.up[id] && i === G.piles[k].length-1){ pushHist(); G.up[id] = true; G.moves++; snd("flip"); afterMove(); return; }
+  const cards = movable(k, i); if (!cards) return;
+  drag = {k, i, cards, x:e.clientX, y:e.clientY, t:performance.now(), moved:false, pid:e.pointerId};
+  cardEl.setPointerCapture(e.pointerId);
+});
+table.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+  if (!drag.moved){ drag.moved = true; clearHint(); drag.cards.forEach((c, n) => { el[c].classList.add("drag"); el[c].style.zIndex = 1000+n; }); }
+  drag.cards.forEach(c => el[c].style.transform = `translate(${el[c]._x+dx}px,${el[c]._y+dy}px)`);
+});
+function endDrag(e){
+  if (!drag || e.pointerId !== drag.pid) return;
+  const d = drag; drag = null;
+  d.cards.forEach(c => el[c].classList.remove("drag"));
+  if (!d.moved){                                     // simple toucher : meilleure place
+    const dest = bestDest(d.k, d.i);
+    if (dest) doMove(d.k, d.i, dest); else { const c = el[d.cards[0]]; c.classList.remove("nope"); void c.offsetWidth; c.classList.add("nope"); }
+    return;
+  }
+  // dépôt : la pile légale qui recouvre le plus la carte tirée
+  const dx = e.clientX - d.x, dy = e.clientY - d.y, c0 = el[d.cards[0]];
+  const r = {x:c0._x+dx, y:c0._y+dy, w:L.cw, h:L.ch};
+  let best = null, bestA = 0;
+  for (const k of [...FOUND, ...TAB]){
+    if (k === d.k || !legal(d.cards, k)) continue;
+    const p = G.piles[k], last = p.length ? el[p[p.length-1]] : null;
+    const zx = parseFloat(slots[k].style.left), zy = parseFloat(slots[k].style.top);
+    const zb = (last ? last._y : zy) + L.ch;
+    const ax = Math.max(0, Math.min(r.x+r.w, zx+L.cw) - Math.max(r.x, zx)), ay = Math.max(0, Math.min(r.y+r.h, zb) - Math.max(r.y, zy));
+    if (ax*ay > bestA){ bestA = ax*ay; best = k; }
+  }
+  if (best) doMove(d.k, d.i, best); else layout();
+}
+table.addEventListener("pointerup", endDrag);
+table.addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.pid){ drag.cards.forEach(c => el[c].classList.remove("drag")); drag = null; layout(); } });
+
+/* ================= Fin automatique ================= */
+function autoFinish(){
+  $("finish").hidden = true;
+  const step = () => {
+    for (const k of ["waste", ...TAB]){ const p = G.piles[k]; if (!p.length) continue; const id = p[p.length-1];
+      const f = FOUND.find(f => canFound(id, f)); if (f){ doMove(k, p.length-1, f); if (!G.won) setTimeout(step, 90); return; } }
+  };
+  step();
+}
+
+/* ================= Victoire & Tour de Bretagne ================= */
+function drawMap(svg, upto, highlight){
+  // projection simple : 1° de latitude = 166 px, longitude corrigée par cos(48°)
+  const X = lon => 105 + (lon + 4.9) * 110.5, Y = lat => 20 + (48.95 - lat) * 166;
+  let s = `<rect width="640" height="330" fill="#EAF2F8"/><path d="M${COAST.map(([a,b]) => X(a).toFixed(0)+","+Y(b).toFixed(0)).join(" L")}Z" fill="#F4EDE0" stroke="#85B7EB" stroke-width="2"/>`;
+  s += `<path d="M${TOUR.map(p => X(p.lon).toFixed(0)+","+Y(p.lat).toFixed(0)).join(" L")}" fill="none" stroke="#185FA5" stroke-width="2" stroke-dasharray="5 5" opacity=".6"/>`;
+  TOUR.forEach((p, i) => {
+    const x = X(p.lon), y = Y(p.lat), reached = i < upto, cur = i === highlight;
+    s += `<circle cx="${x}" cy="${y}" r="${cur?9:6}" fill="${cur?"#D85A30":reached?"#185FA5":"#fff"}" stroke="${cur?"#993C1D":"#185FA5"}" stroke-width="2"/>`;
+    if (cur) s += `<text x="${x+12}" y="${y+5}" font-size="17" font-weight="700" fill="#993C1D" font-family="Georgia,serif" paint-order="stroke" stroke="#F4EDE0" stroke-width="4">${p.v}</text>`;
+  });
+  svg.innerHTML = s;
+}
+function win(){
+  G.won = true; started = 0; save(); snd("win"); $("finish").hidden = true;
+  const idx = tourDone % TOUR.length;
+  tourDone++; localStorage.setItem(TK, tourDone);
+  const st = TOUR[idx];
+  $("winTitle").textContent = tourDone > TOUR.length ? `Partie gagnée · ${st.v}` : `Étape ${idx+1} atteinte : ${st.v}`;
+  $("winStats").textContent = `${G.moves} coups en ${fmtT(G.time)}. ` + (tourDone === TOUR.length ? "Vous avez bouclé le Tour de Bretagne !" : tourDone < TOUR.length ? `Prochaine étape : ${TOUR[tourDone].v}.` : "Nouveau tour !");
+  $("winText").innerHTML = `<b>${st.v}</b> — ${st.t}`;
+  drawMap($("map"), Math.min(tourDone, TOUR.length), idx);
+  setTimeout(() => $("winVeil").hidden = false, 600);
+  updateBar();
+}
+function showTour(){
+  const n = Math.min(tourDone, TOUR.length), cur = Math.max(0, n-1);
+  $("tourInfo").textContent = tourDone ? `${n} étape${n>1?"s":""} sur ${TOUR.length}. Chaque partie gagnée vous fait avancer d'une étape.` : "Gagnez une partie pour atteindre la première étape : Quimper.";
+  drawMap($("map2"), n, tourDone ? cur : -1);
+  $("tourText").innerHTML = tourDone ? `<b>${TOUR[cur].v}</b> — ${TOUR[cur].t}` : "Le Tour part de Quimper et fait le tour de la Bretagne en 15 étapes.";
+  $("tourVeil").hidden = false;
+}
+
+/* ================= Boutons ================= */
+$("undo").onclick = undo;
+$("hint").onclick = hint;
+$("new").onclick = () => { if (G.moves && !G.won && !confirm("Abandonner cette partie et distribuer une nouvelle donne ?")) return; newGame(); };
+$("finish").onclick = autoFinish;
+$("etape").onclick = showTour;
+$("tourClose").onclick = () => $("tourVeil").hidden = true;
+$("winNew").onclick = () => { $("winVeil").hidden = true; newGame(); };
+$("winTour").onclick = () => { $("winVeil").hidden = true; showTour(); };
+function syncOpts(){
+  document.body.classList.toggle("lin", prefs.table === "lin");
+  [["segDraw", String(prefs.draw)], ["segTable", prefs.table], ["segSon", prefs.son ? "1" : "0"]].forEach(([id, v]) =>
+    $(id).querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v)));
+}
+$("opts").onclick = () => { syncOpts(); $("optVeil").hidden = false; };
+$("optClose").onclick = () => $("optVeil").hidden = true;
+$("segDraw").onclick = e => { const v = e.target.dataset.v; if (v){ prefs.draw = +v; savePrefs(); syncOpts(); } };
+$("segTable").onclick = e => { const v = e.target.dataset.v; if (v){ prefs.table = v; savePrefs(); syncOpts(); } };
+$("segSon").onclick = e => { const v = e.target.dataset.v; if (v){ prefs.son = v === "1"; savePrefs(); syncOpts(); } };
+
+/* ================= Démarrage ================= */
+buildCards(); syncOpts(); geometry();
+addEventListener("resize", () => { geometry(); layout(); });
+const saved = JSON.parse(localStorage.getItem(GK) || "null");
+if (saved && saved.piles && !saved.won){ G = saved; layout(); afterMove(); } else newGame();
+if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

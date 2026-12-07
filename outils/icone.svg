@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="100%" height="100%">
+  <!-- Source de l'icône. Rendu PNG : outils/faire_icones.ps1 -->
+  <defs>
+    <radialGradient id="fond" cx="50%" cy="42%" r="75%">
+      <stop offset="0" stop-color="#3a7dab"/>
+      <stop offset="1" stop-color="#1d4a68"/>
+    </radialGradient>
+    <pattern id="losanges" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="#0C447C"/>
+      <path d="M20 4L36 20L20 36L4 20Z" fill="none" stroke="#FAC775" stroke-width="2.6"/>
+      <circle cx="20" cy="20" r="4" fill="#F0997B"/>
+    </pattern>
+    <filter id="ombre" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0a2233" flood-opacity=".45"/>
+    </filter>
+    <symbol id="hermine" viewBox="-10 -10 20 20"><g transform="translate(0 .7) scale(.9)"><circle cx="-3.2" cy="-7" r="1.4"/><circle cx="0" cy="-9" r="1.4"/><circle cx="3.2" cy="-7" r="1.4"/><path d="M0,-5 L-4.5,7 L-1.6,3.5 L0,9 L1.6,3.5 L4.5,7 Z"/></g></symbol>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#fond)"/>
+
+  <!-- carte de dos, inclinée à gauche -->
+  <g transform="translate(420 530) rotate(-13)" filter="url(#ombre)">
+    <rect x="-210" y="-295" width="420" height="590" rx="34" fill="#F4EDE0"/>
+    <rect x="-194" y="-279" width="388" height="558" rx="24" fill="url(#losanges)"/>
+    <ellipse cx="0" cy="0" rx="118" ry="160" fill="#0C447C" stroke="#FAC775" stroke-width="5"/>
+    <use href="#hermine" x="-60" y="-60" width="120" height="120" fill="#FAC775"/>
+  </g>
+
+  <!-- as d'hermine, devant, incliné à droite -->
+  <g transform="translate(600 500) rotate(9)" filter="url(#ombre)">
+    <rect x="-210" y="-295" width="420" height="590" rx="34" fill="#F4EDE0" stroke="#D3C9B5" stroke-width="3"/>
+    <text x="-168" y="-200" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="96" fill="#2C2C2A" text-anchor="middle">A</text>
+    <use href="#hermine" x="-196" y="-182" width="56" height="56" fill="#2C2C2A"/>
+    <use href="#hermine" x="-150" y="-150" width="300" height="300" fill="#2C2C2A"/>
+  </g>
+</svg>
